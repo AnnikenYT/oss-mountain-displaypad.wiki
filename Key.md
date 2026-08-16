@@ -4,6 +4,8 @@ Developer documentation for `displaypad_lib.key` base class, specialized key sub
 
 ## Core `Key` contract
 - Inherit from `Key` and implement `render(ctx: KeyContext)`.
+  - `ctx.draw` provides direct access to native `PIL.ImageDraw.ImageDraw`.
+  - Drawing is scoped to local `(0, 0)` coordinates on an isolated per-key canvas.
 - Lifecycle hooks (optional):
   - `on_mount(index)`: Called when assigned to a board slot (0–11).
   - `on_press()`: Called when the button is pressed down.
@@ -19,5 +21,6 @@ Developer documentation for `displaypad_lib.key` base class, specialized key sub
 - `LabelKey(label, bg_color="navy", text_color="white", font_size=18)`: Displays centered text labels with customizable background/text colors and font size (default 18pt).
 - `FramerateLimitedKey(fps=10)`: Rate-limits redraw requests via `on_tick`.
 - `LoggerKey(idx)`: Diagnostic key logging presses and releases.
+
 
 
