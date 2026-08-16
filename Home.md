@@ -34,4 +34,4 @@ except KeyboardInterrupt:
 finally:
     pad.disable()
 ```
-- Look at `examples/clock.py` and `examples/lib_example.py` for richer patterns (fonts, graphs, icons).
+- Look at [examples/clock.py](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/examples/clock.py) and [examples/lib_example.py](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/examples/lib_example.py) for richer patterns (fonts, graphs, icons).

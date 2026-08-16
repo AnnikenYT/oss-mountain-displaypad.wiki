@@ -91,7 +91,7 @@ pad.add_page("Settings", settings_page)
 
 ## Complete Usage Example
 
-See **[examples/page_example.py](../../examples/page_example.py)** for a fully runnable multi-page application.
+See **[examples/page_example.py](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/examples/page_example.py)** for a fully runnable multi-page application.
 
 ```python
 from displaypad_lib import DisplayPad, Page, LabelKey, LoggerKey

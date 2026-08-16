@@ -3,7 +3,7 @@
 Developer notes for `displaypad_lib.displaypad.DisplayPad`, the high-level manager for keys, multi-page layouts, rendering, and device updates.
 
 ## Getting Started
-- Install the library (and driver) from the repo root: `pip install -e packages/library -e packages/driver`.
+- Install the library (and driver) from the repo root: `pip install displaypad-library`.
 - Create a minimal app:
   ```python
   from displaypad_lib import DisplayPad, Key, Page
@@ -34,7 +34,7 @@ Developer notes for `displaypad_lib.displaypad.DisplayPad`, the high-level manag
 ## Key APIs
 - `pad = DisplayPad(rotation=0)`: Constructs driver, buffer, and `PageManager`.
 - `pad[index] = key`: Mounts a `Key` at `index` (0-11) on the active page.
-- `pad.add_page("Settings", page)`: Registers a new `Page` layout. If adding/updating the active page, repaints automatically. See [page.md](./page.md).
+- `pad.add_page("Settings", page)`: Registers a new `Page` layout. If adding/updating the active page, repaints automatically. See [Page](https://github.com/AnnikenYT/oss-mountain-displaypad/wiki).
 - `pad.switch_to_page("Settings")`: Switches active page and triggers full-panel repaint.
 - `pad.push_image(image_or_path=None)`: Slices image buffer (or given image/file path) into 12 tile payloads and streams immediately to hardware.
 - `pad.update(timeout=20)`: Single iteration of main loop.
