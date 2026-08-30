@@ -40,9 +40,11 @@ finally:
 
 ## Connection & Hotplugging
 
-By default `DisplayPad()` connects immediately and raises `DeviceNotFoundError` if the hardware is absent.
+By default, `DisplayPad()` attempts to connect immediately upon instantiation, but fails safely without raising exceptions if the hardware is absent (`is_connected()` will return `False`). 
 
-To handle device connect/disconnect at runtime:
+> **Note:** If you want `DisplayPad()` to raise an exception immediately if hardware is missing, pass `auto_connect=False` and call `pad.driver.connect()`.
+
+To handle device connect/disconnect and hotplugging dynamically at runtime:
 
 ```python
 import time
@@ -72,4 +74,3 @@ except KeyboardInterrupt:
     pass
 finally:
     pad.disable()
-```
