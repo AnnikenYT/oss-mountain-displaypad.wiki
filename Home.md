@@ -35,3 +35,8 @@ finally:
     pad.disable()
 ```
 - Look at [examples/clock.py](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/examples/clock.py) and [examples/lib_example.py](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/examples/lib_example.py) for richer patterns (fonts, graphs, icons).
+
+## Connection & Hotplugging
+- **Default Behavior**: `DisplayPad()` defaults to `auto_connect=True`, which connects hardware on startup. If device is absent, it raises `DeviceNotFoundError`.
+- **Non-blocking / Hotplugging**: Pass `auto_connect=False` to initialize in a disconnected state without raising exceptions if hardware is absent.
+- **Monitoring**: Use `displaypad_driver.hotplug.USBHotplugMonitor` to poll for USB `add`/`remove` events and `pad.try_connect()` to handle device connection dynamically.
