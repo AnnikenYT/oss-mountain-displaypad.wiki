@@ -1,20 +1,16 @@
-Welcome to the Wiki!
+Welcome to the oss-mountain-displaypad wiki.
 
 ## Packages
 
-This Repository contains two packages:
-`displaypad-driver` ("driver") and `displaypad-lib` ("lib"/"library").
+| Package | Install | Use when |
+|:---|:---|:---|
+| `displaypad-lib` | `pip install displaypad-lib` | Building scripts and apps (recommended) |
+| `displaypad-driver` | `pip install displaypad-driver` | Direct USB access only |
 
-The **driver** contains low-level communication with the board, and is really not meant to be used on its own.
-
-The **library** is a user-friendly way to interact with the hardware. This is what you should be using. As such, **this documentation only covers using the library**.
-
-If you do need to use the driver, check out [examples/driver_example.py](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/examples/driver_example.py) and [packages/driver/README.md](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/packages/driver/README.md). Other than that, little documentation is available.
+The driver is a dependency of the library — installing the library also installs the driver.
 
 ## Getting Started
-- Install the library from [PyPi](https://pypi.org/project/displaypad-lib/): `pip install displaypad-lib`.
-- Verify hardware access if needed (e.g., udev rules); see project README for platform notes.
-- Create a minimal app:
+
 ```python
 from displaypad_lib import DisplayPad, Key
 
@@ -28,15 +24,52 @@ pad[0] = Hello()
 
 try:
     while True:
-        pad.update(100)
+        pad.update()
 except KeyboardInterrupt:
     pass
 finally:
     pad.disable()
 ```
-- Look at [examples/clock.py](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/examples/clock.py) and [examples/lib_example.py](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/examples/lib_example.py) for richer patterns (fonts, graphs, icons).
+
+## Wiki Pages
+
+- [DisplayPad](https://github.com/AnnikenYT/oss-mountain-displaypad/wiki/Displaypad) — `DisplayPad` constructor, methods, and hotplug usage.
+- [Key](https://github.com/AnnikenYT/oss-mountain-displaypad/wiki/Key) — `Key` base class, lifecycle hooks, and built-in key types.
+- [KeyContext](https://github.com/AnnikenYT/oss-mountain-displaypad/wiki/KeyContext) — drawing API inside `render()`.
+- [Page](https://github.com/AnnikenYT/oss-mountain-displaypad/wiki/Page) — multi-page layouts and auto-timeout navigation.
 
 ## Connection & Hotplugging
-- **Default Behavior**: `DisplayPad()` defaults to `auto_connect=True`, which connects hardware on startup. If device is absent, it raises `DeviceNotFoundError`.
-- **Non-blocking / Hotplugging**: Pass `auto_connect=False` to initialize in a disconnected state without raising exceptions if hardware is absent.
-- **Monitoring**: Use `displaypad_driver.hotplug.USBHotplugMonitor` to poll for USB `add`/`remove` events and `pad.try_connect()` to handle device connection dynamically.
+
+By default `DisplayPad()` connects immediately and raises `DeviceNotFoundError` if the hardware is absent.
+
+To handle device connect/disconnect at runtime:
+
+```python
+import time
+from displaypad_lib import DisplayPad
+from displaypad_driver.hotplug import USBHotplugMonitor
+
+pad = DisplayPad(auto_connect=False)
+monitor = USBHotplugMonitor()
+pad.try_connect()
+
+try:
+    while True:
+        event = monitor.poll_event()
+
+        if not pad.is_connected():
+            if event == "add" or monitor.is_present():
+                pad.try_connect()
+            time.sleep(0.1)
+            continue
+
+        if event == "remove":
+            pad.driver.close()
+            continue
+
+        pad.update(20)
+except KeyboardInterrupt:
+    pass
+finally:
+    pad.disable()
+```

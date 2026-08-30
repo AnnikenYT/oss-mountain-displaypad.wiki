@@ -1,90 +1,60 @@
-# DisplayPad (library)
+# DisplayPad
 
-Developer notes for `displaypad_lib.displaypad.DisplayPad`, the high-level manager for keys, multi-page layouts, rendering, and device updates.
+`displaypad_lib.DisplayPad` — the main class for controlling the pad.
 
-## Getting Started
-- Install the library (and driver) from the repo root: `pip install displaypad-library`.
-- Create a minimal app:
-  ```python
-  from displaypad_lib import DisplayPad, Key, Page
+## Constructor
 
-  class Hello(Key):
-      def render(self, ctx):
-          ctx.fill("black")
-          ctx.center_text("Hello", color="white")
+```python
+DisplayPad(rotation=0, debounce_sec=0.01, dc_window=0.6, auto_connect=True)
+```
 
-  pad = DisplayPad()
-  pad[0] = Hello()
+| Argument | Type | Default | Description |
+|:---|:---|:---|:---|
+| `rotation` | `int` | `0` | Clockwise display rotation in degrees (0, 90, 180, 270) |
+| `debounce_sec` | `float` | `0.01` | Minimum seconds between repeated press events |
+| `dc_window` | `float` | `0.6` | Double-click detection window in seconds |
+| `auto_connect` | `bool` | `True` | Open hardware on init. Pass `False` to connect later |
 
-  try:
-      while True:
-          pad.update(20)
-  except KeyboardInterrupt:
-      pass
-  finally:
-      pad.disable()
-  ```
+## Methods
 
-- Minimal hotplug-resilient app (handles unplugging and replugging):
-  ```python
-  import time
-  from displaypad_lib import DisplayPad
-  from displaypad_driver.hotplug import USBHotplugMonitor
+| Method | Returns | Description |
+|:---|:---|:---|
+| `is_connected()` | `bool` | `True` if hardware is connected |
+| `try_connect()` | `bool` | Connect and push current buffer. Returns False on failure, never raises |
+| `update(timeout=20)` | — | One loop iteration: poll input, fire events, repaint dirty keys |
+| `set_brightness(percent)` | — | Set backlight 0–100%. No-op if disconnected |
+| `push_image(image_or_path=None)` | — | Upload current buffer (or given image) to all 12 keys |
+| `add_page(page_id, page)` | — | Register a Page. Repaints immediately if it replaces the active page |
+| `switch_to_page(page_id)` | `bool` | Switch active page and repaint |
+| `blank()` | — | Backlight off, all tiles black |
+| `clear()` | — | Remove all keys from active page, clear display to black |
+| `disable()` | — | Blank display, stop background worker, close driver |
+| `screenshot(filename)` | — | Save current buffer to file |
 
-  pad = DisplayPad(auto_connect=False)
-  monitor = USBHotplugMonitor()
+## Key Assignment
 
-  pad.try_connect()
+```python
+pad[0] = MyKey()      # assign key to slot 0 on the active page
+pad[0]                # get the key at slot 0
+del pad.keys[0]       # or set to None to clear a slot
+```
 
-  try:
-      while True:
-          event = monitor.poll_event()
+Slots are 0–11, left-to-right, top row then bottom row.
 
-          if not pad.is_connected():
-              if event == "add" or monitor.is_present():
-                  pad.try_connect()
-              time.sleep(0.1)
-              continue
+## Main Loop
 
-          if event == "remove":
-              pad.driver.close()
-              continue
+```python
+try:
+    while True:
+        pad.update(20)      # 20 ms poll timeout
+except KeyboardInterrupt:
+    pass
+finally:
+    pad.disable()
+```
 
-          pad.update(20)
-  except KeyboardInterrupt:
-      pass
-  finally:
-      pad.disable()
-  ```
+`update()` calls `on_tick()` on every active key, fires input lifecycle hooks, and uploads changed tiles. When 3 or more keys change in one cycle, the full panel is uploaded instead of individual tiles.
 
-## Responsibilities & Architecture
-- Owns the hardware driver (`displaypad_driver.DisplayPad`), backing `800x240` RGB buffer, and `PageManager` multi-page registry.
-- Operates an asynchronous background render queue with frame deduplication so screen repaints do not block key event polling.
-- Batches multi-key updates: single-key updates use fast per-button tile uploads; multi-key or page transitions execute a full-panel batch update (`push_image()`).
-- Automatically renders solid black tiles for unassigned key slots (`None`), erasing previous background image remnants.
-- Hardware disconnect resilience: methods (`update`, `push_image`, `set_brightness`) return safely when the hardware is disconnected without raising uncaught exceptions.
+## Hotplug
 
-## Key APIs
-- `pad = DisplayPad(rotation=0, debounce_sec=0.01, dc_window=0.6, auto_connect=True)`:
-  - `auto_connect` (bool): If `True`, attempts hardware connection during instantiation. If `False`, initializes in disconnected state.
-- `pad.is_connected() -> bool`: Returns `True` if the hardware driver interface is open and connected.
-- `pad.try_connect() -> bool`: Attempts driver connection. On success, sets default brightness (100%) and pushes current image buffer to hardware. Returns `True` if connected, `False` otherwise.
-- `pad[index] = key`: Mounts a `Key` at `index` (0-11) on the active page.
-- `pad.add_page("Settings", page)`: Registers a new `Page` layout. If adding/updating the active page, repaints automatically. See [Page](https://github.com/AnnikenYT/oss-mountain-displaypad/wiki).
-- `pad.switch_to_page("Settings")`: Switches active page and triggers full-panel repaint.
-- `pad.push_image(image_or_path=None)`: Slices image buffer (or given image/file path) into 12 tile payloads and streams to hardware (no-op if disconnected).
-- `pad.update(timeout=20)`: Single iteration of main loop. Safely returns if disconnected.
-  - Checks page auto-timeouts (`mode: "after" | "idle"`).
-  - Polls hardware input via `driver.poll_key(timeout)`.
-  - Dispatches `on_press`, `on_release`, `on_double_press`, `on_long_press` (with synthetic press guards for fast taps).
-  - Ticks active page keys and queues dirty tile uploads.
-- `pad.set_brightness(percent)`: Sets hardware backlight level (0–100%).
-- `pad.blank()`: Sets brightness to 0% and clears display buffer to black (no-op if disconnected).
-- `pad.clear()`: Resets buffer and unassigned slots to black.
-- `pad.disable()`: Stops background render worker, blanks display if connected, and closes driver interfaces.
-- `pad.screenshot(path)`: Saves current buffer to disk.
-
-
-## Acknowledgments
-Performance optimizations and multi-page layout engine design inspired by [ramisotti13-eng/BaseCamp-Linux](https://github.com/ramisotti13-eng/BaseCamp-Linux).
-
+See the [Home](https://github.com/AnnikenYT/oss-mountain-displaypad/wiki) page for a complete hotplug example.

@@ -1,132 +1,82 @@
-# Multi-Page Navigation and Layout Engine (`Page` & `PageManager`)
+# Page
 
-Developer documentation for `displaypad_lib.page` module, providing multi-page layout management, stack navigation, and automatic timeout transitions.
+`displaypad_lib.Page` — a named 12-key layout with optional auto-timeout.
 
-## Overview
-
-The paging system allows organizing DisplayPad layouts into multiple named pages (e.g. `Main`, `Media`, `Tools`, `Settings`). Pages can be switched dynamically or automatically timed out back to home/previous screens after inactivity or fixed delays.
-
-## Core Classes
-
-### 1. `Page`
-
-Represents a single 12-key (2x6 grid) screen layout with optional auto-timeout behavior.
+## Creating a Page
 
 ```python
-from displaypad_lib import Page, LoggerKey
+from displaypad_lib import Page, LabelKey
 
-# Create a basic page
-media_page = Page(name="Media")
-media_page[0] = LoggerKey(0)  # Assign to slot 0 (0-11)
+page = Page(name="Media")
+page[0] = LabelKey("Play", bg_color="green")
 ```
 
-#### Auto-Timeout Modes
-
-`Page` supports automatic page switching using the `timeout_mode` parameter:
-
-| `timeout_mode` | Behavior |
-| :--- | :--- |
-| `"off"` *(default)* | Page remains active indefinitely until explicitly switched. |
-| `"after"` | Switches to `timeout_target` after `timeout_seconds` elapsed since arriving on this page. |
-| `"idle"` | Switches to `timeout_target` after `timeout_seconds` of user inactivity (no key presses). |
+## Constructor
 
 ```python
-# Auto-return to "Main" after 10 seconds of user inactivity
-sub_page = Page(
-    name="SubMenu",
-    timeout_mode="idle",
-    timeout_seconds=10,
-    timeout_target="Main"
-)
-
-# Return to previous page ("prev") 5 seconds after opening
-info_page = Page(
-    name="Info",
-    timeout_mode="after",
-    timeout_seconds=5,
-    timeout_target="prev"
-)
+Page(name="Main", timeout_mode="off", timeout_seconds=10, timeout_target="prev")
 ```
 
-### 2. `PageManager`
+| Argument | Type | Default | Description |
+|:---|:---|:---|:---|
+| `name` | `str` | `"Main"` | Page name, also usable as a page ID |
+| `timeout_mode` | `str` | `"off"` | See timeout modes below |
+| `timeout_seconds` | `int` | `10` | Seconds before timeout fires |
+| `timeout_target` | `str\|int` | `"prev"` | Page ID to switch to, or `"prev"` for the previous page |
 
-Manages page registration, current/previous page tracking, and timeout evaluation.
+## Timeout Modes
+
+| `timeout_mode` | Switches when |
+|:---|:---|
+| `"off"` | Never (stays until manually switched) |
+| `"after"` | `timeout_seconds` after arriving on this page |
+| `"idle"` | `timeout_seconds` after the last key press |
+
+## Registering Pages
+
+```python
+pad = DisplayPad()
+
+main = Page(name="Main")
+media = Page(name="Media", timeout_mode="idle", timeout_seconds=10, timeout_target="Main")
+
+pad.add_page("Media", media)   # "Main" is registered automatically
+```
+
+## Switching Pages
+
+```python
+pad.switch_to_page("Media")     # switch and repaint
+pad.page_manager.back()         # return to the previous page
+```
+
+## Example: Page with a Back Button
 
 ```python
 from displaypad_lib import DisplayPad, Page, LabelKey
 
 pad = DisplayPad()
 
-# Create pages
-main_page = Page(name="Main")
-settings_page = Page(name="Settings")
+main = Page(name="Main")
+settings = Page(name="Settings")
 
-# Key on Main page to open Settings page
-class OpenSettingsKey(LabelKey):
+class OpenSettings(LabelKey):
     def __init__(self):
         super().__init__("Settings", bg_color="purple")
     def on_press(self):
         pad.switch_to_page("Settings")
 
-# Key on Settings page to go Back
-class BackKey(LabelKey):
+class Back(LabelKey):
     def __init__(self):
         super().__init__("Back", bg_color="gray")
     def on_press(self):
         pad.page_manager.back()
 
-main_page[0] = OpenSettingsKey()
-settings_page[0] = BackKey()
+main[0] = OpenSettings()
+settings[11] = Back()
 
-# Register pages with DisplayPad
-pad.add_page("Settings", settings_page)
-```
+pad.add_page("Settings", settings)
 
-## `DisplayPad` Integration APIs
-
-- `pad.add_page(page_id, page)`: Registers a `Page` under `page_id` (string or int).
-- `pad.switch_to_page(page_id)`: Switches the active page, marks all key slots for re-sync, and pushes a full-panel update (`push_image()`).
-- `pad.page_manager.back()`: Switches back to the previously active page.
-- `pad.update(timeout=20)`: Automatically checks `check_timeout()` on every loop tick and handles page transitions when a timeout expires.
-
-## Complete Usage Example
-
-See **[examples/page_example.py](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/examples/page_example.py)** for a fully runnable multi-page application.
-
-```python
-from displaypad_lib import DisplayPad, Page, LabelKey, LoggerKey
-
-
-pad = DisplayPad()
-
-# 1. Main Page
-main_page = Page(name="Main")
-main_page[0] = LoggerKey(0)
-
-class OpenSubKey(LabelKey):
-    def __init__(self):
-        super().__init__("Open Sub", bg_color="blue")
-    def on_press(self):
-        pad.switch_to_page("SubMenu")
-
-main_page[1] = OpenSubKey()
-
-# 2. SubMenu Page with 5-second inactivity timeout
-sub_page = Page(name="SubMenu", timeout_mode="idle", timeout_seconds=5, timeout_target="Main")
-sub_page[0] = LabelKey("Sub Item 1", bg_color="green")
-
-class BackKey(LabelKey):
-    def __init__(self):
-        super().__init__("Back", bg_color="red")
-    def on_press(self):
-        pad.page_manager.back()
-
-sub_page[11] = BackKey()
-
-# 3. Register pages
-pad.add_page("SubMenu", sub_page)
-
-# 4. Main Event Loop
 try:
     while True:
         pad.update(20)
@@ -136,6 +86,7 @@ finally:
     pad.disable()
 ```
 
-## Acknowledgments
+See [examples/page_example.py](https://github.com/AnnikenYT/oss-mountain-displaypad/blob/main/examples/page_example.py) for a complete runnable example.
 
-Multi-page layout engine design and auto-timeout transitions inspired by [ramisotti13-eng/BaseCamp-Linux](https://github.com/ramisotti13-eng/BaseCamp-Linux).
+## Acknowledgments
+Multi-page layout engine and auto-timeout design inspired by [ramisotti13-eng/BaseCamp-Linux](https://github.com/ramisotti13-eng/BaseCamp-Linux).

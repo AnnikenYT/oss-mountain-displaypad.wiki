@@ -1,34 +1,52 @@
 # KeyContext
 
-`displaypad_lib.keycontext.KeyContext` is the drawing context for a single key on the DisplayPad. It operates on an isolated per-key `PIL.Image` canvas and provides direct access to native PIL `ImageDraw` (`ctx.draw`), automatically scoping drawing to the key's surface with automatic clipping.
+`displaypad_lib.KeyContext` — drawing surface passed to `Key.render(ctx)`.
 
-## Dimensions & Isolated Surface
-- Per-key size: `width` and `height` (e.g., 102×102).
-- Top-left corner `(0, 0)` is natively the top-left of the key canvas for every key.
-- Each key renders onto its own independent per-key `PIL.Image` canvas (`ctx.image`).
-- `ctx.draw`: Native `PIL.ImageDraw.ImageDraw` instance for calling Pillow drawing methods directly.
-- **Automatic Clipping**: Any drawing commands outside `(0, 0, width, height)` are clipped to the key surface, completely preventing drawing spill or bleed into neighboring keys.
+Each key gets its own 102×102 pixel canvas. Coordinates start at `(0, 0)` top-left.
 
-## Font Management
-- `get_default_font(size=18)`: Automatically loads a crisp, bold system font (`DejaVuSans-Bold`, `FreeSansBold`, `LiberationSans-Bold`, or scaled PIL font) at 18pt by default for high readability.
-- `set_font(font)`: Changes the active font for this context.
+## Direct access
 
-## Drawing & Layout Helpers
-- `draw`: Direct `PIL.ImageDraw.ImageDraw` instance for native Pillow drawing methods (`ctx.draw.rectangle`, `ctx.draw.rounded_rectangle`, `ctx.draw.polygon`, `ctx.draw.pieslice`, `ctx.draw.text`, etc.).
-- `__getattr__` forwarding: Any standard PIL `ImageDraw` method called on `ctx` (e.g. `ctx.line(...)` or `ctx.chord(...)`) is forwarded directly to `ctx.draw`.
-- `text(x, y, text, fill="white", font=None)`: Draw text at local coordinates. Accepts both `fill` and `color` parameter aliases.
-- `rectangle(x, y, w, h, fill="red")`, `rounded_rectangle(x, y, w, h, radius=10, fill="red")`, `ellipse(x, y, w, h, fill="red")`, `line(x1, y1, x2, y2, fill="red", width=1)`, `polygon(points, fill="red")`, `arc(x1, y1, x2, y2, start, end, fill="red", width=1)`: Primitives using exact pixel bounding bounds with `color`/`fill` alias support.
-- `center_text(text, y=None, fill="white", font=None)`: Centers text within key bounds using exact `textbbox` baseline offsets.
-- `fill(fill="black")` / `clear()`: Fills the whole key area (clear is an alias for fill black).
-- `paste_image(pil_image, x=0, y=0)`: Pastes a `PIL.Image` onto the key surface with alpha mask support.
-- `apply_alpha_mask(alpha_mask)`: Applies an alpha mask to the key image surface.
+| Attribute | Type | Description |
+|:---|:---|:---|
+| `ctx.draw` | `PIL.ImageDraw.ImageDraw` | Raw PIL draw object — use any Pillow method directly |
+| `ctx.image` | `PIL.Image.Image` | The underlying PIL Image for this key |
+| `ctx.width` | `int` | Canvas width in pixels (102) |
+| `ctx.height` | `int` | Canvas height in pixels (102) |
+| `ctx.font` | `ImageFont` | Default font used by `text()` and `center_text()` |
 
-## Example Reference
+Any PIL `ImageDraw` method not listed here (e.g. `ctx.chord()`, `ctx.pieslice()`) is forwarded to `ctx.draw` automatically.
+
+## Drawing Methods
+
+| Method | Description |
+|:---|:---|
+| `fill(color)` | Fill the entire canvas with `color` |
+| `clear()` | Fill with black (alias for `fill("black")`) |
+| `text(x, y, text, fill, font)` | Draw text at `(x, y)` |
+| `center_text(text, y=None, fill, font)` | Draw text centered horizontally; optionally centered vertically |
+| `rectangle(x, y, w, h, fill)` | Filled rectangle at `(x, y)` with size `(w, h)` |
+| `rounded_rectangle(x, y, w, h, radius, fill)` | Filled rounded rectangle |
+| `ellipse(x, y, w, h, fill)` | Filled ellipse inside bounding box |
+| `line(x1, y1, x2, y2, fill, width)` | Line from `(x1, y1)` to `(x2, y2)` |
+| `polygon(points, fill)` | Filled polygon from list of `(x, y)` tuples |
+| `arc(x1, y1, x2, y2, start, end, fill, width)` | Arc from `start` to `end` degrees |
+| `pixel(x, y, fill)` | Set a single pixel |
+| `paste_image(pil_image, x, y)` | Paste a PIL Image at `(x, y)` with alpha support |
+| `apply_alpha_mask(alpha_mask)` | Apply an L-mode PIL Image as an alpha mask |
+| `textbbox(text, font)` | Return `(x0, y0, x1, y1)` bounding box of `text` |
+| `set_font(font)` | Change the default font |
+
+All color arguments accept both `fill` and `color` as the keyword name.
+
+## Example
+
 ```python
-# Inside Key.render(ctx):
-ctx.fill("navy")
-ctx.center_text("MEDIA", color="white")
+class MyKey(Key):
+    def render(self, ctx):
+        ctx.fill("navy")
+        ctx.rounded_rectangle(4, 4, ctx.width - 8, ctx.height - 8, radius=12, fill="steelblue")
+        ctx.center_text("MEDIA", color="white")
 
-# Native ImageDraw usage:
-ctx.draw.rounded_rectangle([0, 0, ctx.width - 1, ctx.height - 1], radius=20, fill="darkred")
+        # Direct PIL access:
+        ctx.draw.pieslice([10, 10, 40, 40], start=0, end=270, fill="yellow")
 ```
